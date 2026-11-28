@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Washing Machine Status</title>
+<style>
+:root{--bg:#0f1115;--card:#181b22;--fg:#e8eaed;--mut:#8b93a1;--led:#ff2d2d;--off:#2a1416}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;display:flex;justify-content:center;padding:24px}
+main{width:100%;max-width:420px;display:grid;gap:16px}
+.card{background:var(--card);border-radius:16px;padding:20px;text-align:center}
+h1{font-size:1.2rem;margin:0}
+#disp{display:flex;justify-content:center;gap:14px;background:#000;border-radius:12px;padding:18px}
+#disp svg{width:70px}.on{fill:var(--led);filter:drop-shadow(0 0 4px var(--led))}.off{fill:var(--off)}
+#idle{font-size:2rem;font-weight:700;color:var(--mut);padding:30px 0}
+#user{color:var(--mut);margin-top:12px}#user b{color:var(--fg)}
+input,button{width:100%;padding:12px;border-radius:10px;border:1px solid #333;background:#0f1115;color:var(--fg);font-size:1rem;margin-top:10px}
+button{background:var(--led);border:0;font-weight:600;cursor:pointer;color:#fff}
+#msg{margin-top:10px;min-height:1.2em;font-size:.9rem}
+</style></head><body><main>
+<div class="card"><h1>Washing Machine</h1>
+  <div id="run" hidden><div id="disp"></div><div style="color:var(--mut);margin-top:8px">minutes remaining</div></div>
+  <div id="idle">Not in use</div>
+  <div id="user" hidden>In use by <b id="un"></b> · <span id="up"></span></div>
+</div>
+<div class="card" id="formCard"><h1>Start a wash</h1>
+  <input id="name" placeholder="Your name" maxlength="40" autocomplete="name">
+  <input id="phone" placeholder="Mobile number (10 digits)" inputmode="numeric" maxlength="10" autocomplete="tel">
+  <button id="go">Notify me when done</button><div id="msg"></div>
+</div>
+</main>
+<script>
+const SEG={a:[10,4,40,8],b:[48,10,8,38],c:[48,52,8,38],d:[10,88,40,8],e:[4,52,8,38],f:[4,10,8,38],g:[10,46,40,8]};
+const MAP=["abcdef","bc","abged","abgcd","fgbc","afgcd","afgedc","abc","abcdefg","abcdfg"];
+const digit=n=>'<svg viewBox="0 0 60 100">'+Object.entries(SEG).map(([k,[x,y,w,h]])=>
+  `<rect class="${MAP[n].includes(k)?'on':'off'}" x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/>`).join('')+'</svg>';
+const $=id=>document.getElementById(id);
+async function poll(){
+  try{
+    const d=await (await fetch('/api/state',{cache:'no-store'})).json();
+    $('run').hidden=!d.running; $('idle').hidden=d.running;
+    if(d.running){const m=String(Math.min(d.minutes,99)).padStart(2,'0');$('disp').innerHTML=digit(+m[0])+digit(+m[1]);}
+    $('user').hidden=!d.user;
+    if(d.user){$('un').textContent=d.user;$('up').textContent=d.phone;}
+  }catch(e){}
+}
+$('go').onclick=async()=>{
+  const r=await fetch('/api/state',{method:'POST',body:JSON.stringify({action:'register',name:$('name').value,phone:$('phone').value})});
+  const d=await r.json();$('msg').textContent=d.ok?'Registered. You will get an SMS when the wash is done.':d.error;
+  $('msg').style.color=d.ok?'#4ade80':'#f87171';poll();
+};
+poll();setInterval(poll,3000);
+</script></body></html>
